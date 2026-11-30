@@ -11,6 +11,8 @@ export interface SavedConsultation {
   audioMimeType?: string;
   transcription?: string;
   medicalRecord?: MedicalRecord;
+  patientNotes?: string;
+  previousAnamnesis?: string;
 }
 
 export interface ConsultationSummary {
@@ -23,6 +25,8 @@ export interface ConsultationSummary {
   audioSizeBytes?: number;
   hasTranscription: boolean;
   hasRecord: boolean;
+  hasNotes?: boolean;
+  hasPreviousAnamnesis?: boolean;
   recordPreview?: string;
 }
 
@@ -115,6 +119,8 @@ export async function listConsultationSummaries(): Promise<ConsultationSummary[]
           audioSizeBytes: val.audioBlob ? val.audioBlob.size : undefined,
           hasTranscription: !!val.transcription && val.transcription.trim().length > 0,
           hasRecord: !!val.medicalRecord,
+          hasNotes: !!val.patientNotes && val.patientNotes.trim().length > 0,
+          hasPreviousAnamnesis: !!val.previousAnamnesis && val.previousAnamnesis.trim().length > 0,
           recordPreview: val.medicalRecord?.hpma ? val.medicalRecord.hpma.slice(0, 120) + '...' : undefined,
         });
         cursor.continue();
@@ -156,3 +162,34 @@ export async function clearAllConsultations(): Promise<void> {
     request.onerror = () => reject(request.error);
   });
 }
+
+/**
+ * Salva características/humor memorizados de um paciente específico (para autocompletar em consultas futuras)
+ */
+export function savePatientProfileMemory(patientName: string, notes: string): void {
+  if (!patientName || !patientName.trim()) return;
+  const key = `patient_profile_${patientName.trim().toLowerCase()}`;
+  try {
+    if (notes && notes.trim()) {
+      localStorage.setItem(key, notes.trim());
+    } else {
+      localStorage.removeItem(key);
+    }
+  } catch (e) {
+    console.warn('Erro ao salvar perfil do paciente:', e);
+  }
+}
+
+/**
+ * Recupera características/humor memorizados de um paciente
+ */
+export function getPatientProfileMemory(patientName: string): string | null {
+  if (!patientName || !patientName.trim()) return null;
+  const key = `patient_profile_${patientName.trim().toLowerCase()}`;
+  try {
+    return localStorage.getItem(key);
+  } catch (e) {
+    return null;
+  }
+}
+

@@ -695,11 +695,21 @@ async function callLLM(systemInstruction, userPrompt, provider, model) {
 // --- LLM Geração e Edição endpoints ---
 app.post('/api/llm/generate', express.json(), async (req, res) => {
   try {
-    const { transcription, customPrompt, provider, model } = req.body;
+    const { transcription, customPrompt, provider, model, patientNotes, previousAnamnesis } = req.body;
     if (!transcription) {
       return res.status(400).json({ error: 'Falta o campo transcription.' });
     }
-    const result = await callLLM(customPrompt, transcription, provider, model);
+
+    let userPrompt = '';
+    if (patientNotes && patientNotes.trim()) {
+      userPrompt += `[PERFIL, HUMOR E CARACTERÍSTICAS A SEREM LEMBRADAS DO PACIENTE]:\n${patientNotes.trim()}\n\n`;
+    }
+    if (previousAnamnesis && previousAnamnesis.trim()) {
+      userPrompt += `[ANAMNESE PRÉVIA / HISTÓRICO ANTERIOR FORNECIDO]:\n${previousAnamnesis.trim()}\n\n`;
+    }
+    userPrompt += `[TRANSCRIÇÃO DA CONSULTA ATUAL]:\n${transcription}`;
+
+    const result = await callLLM(customPrompt, userPrompt, provider, model);
     res.json(result);
   } catch (error) {
     console.error('Error generating medical record:', error);

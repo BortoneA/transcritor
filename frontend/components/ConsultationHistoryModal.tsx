@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Search, Trash2, Calendar, Clock, FileAudio, FileText, Stethoscope, ChevronRight, AlertCircle, RefreshCw } from 'lucide-react';
+import { X, Search, Trash2, Calendar, Clock, FileAudio, FileText, Stethoscope, ChevronRight, AlertCircle, RefreshCw, Smile, Paperclip } from 'lucide-react';
 import { ConsultationSummary, listConsultationSummaries, deleteConsultation, clearAllConsultations } from '../services/storageService';
 
 interface ConsultationHistoryModalProps {
@@ -204,6 +204,18 @@ export const ConsultationHistoryModal: React.FC<ConsultationHistoryModalProps> =
                           <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-100">
                             <Stethoscope size={11} />
                             <span>Prontuário IA</span>
+                          </span>
+                        )}
+                        {item.hasNotes && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
+                            <Smile size={11} />
+                            <span>Perfil/Humor</span>
+                          </span>
+                        )}
+                        {item.hasPreviousAnamnesis && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-800 bg-sky-50 px-2.5 py-0.5 rounded-full border border-sky-200">
+                            <Paperclip size={11} />
+                            <span>Anamnese Prévia</span>
                           </span>
                         )}
                       </div>

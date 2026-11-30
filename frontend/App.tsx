@@ -7,11 +7,14 @@ import { SettingsModal, AppSettings } from './components/SettingsModal';
 import { EditRecordModal } from './components/EditRecordModal';
 import { AudioPlayerBar } from './components/AudioPlayerBar';
 import { ConsultationHistoryModal } from './components/ConsultationHistoryModal';
+import { PatientContextCard } from './components/PatientContextCard';
 import { saveConsultation, getConsultation } from './services/storageService';
 import { transcribeAudio, generateMedicalRecord, editMedicalRecord, MedicalRecord, DEFAULT_SYSTEM_INSTRUCTION } from './services/geminiService';
 
 export default function App() {
   const [patientName, setPatientName] = useState('');
+  const [patientNotes, setPatientNotes] = useState('');
+  const [previousAnamnesis, setPreviousAnamnesis] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [isRecordingActive, setIsRecordingActive] = useState(false);
   
@@ -25,12 +28,12 @@ export default function App() {
   const [settings, setSettings] = useState<AppSettings>(() => {
     const savedPromptVersion = localStorage.getItem('custom_prompt_version');
     const hasCustomPrompt = localStorage.getItem('custom_ai_prompt');
-    const currentPrompt = (!hasCustomPrompt || savedPromptVersion !== 'v3_fewshot_gold')
+    const currentPrompt = (!hasCustomPrompt || savedPromptVersion !== 'v4_context_anamnesis')
       ? DEFAULT_SYSTEM_INSTRUCTION
       : hasCustomPrompt;
 
-    if (savedPromptVersion !== 'v3_fewshot_gold') {
-      localStorage.setItem('custom_prompt_version', 'v3_fewshot_gold');
+    if (savedPromptVersion !== 'v4_context_anamnesis') {
+      localStorage.setItem('custom_prompt_version', 'v4_context_anamnesis');
       localStorage.setItem('custom_ai_prompt', DEFAULT_SYSTEM_INSTRUCTION);
     }
 
@@ -64,15 +67,19 @@ export default function App() {
     customFile?: File | null,
     customTranscription?: string | null,
     customRecord?: MedicalRecord | null,
-    customPatientName?: string
+    customPatientName?: string,
+    customNotes?: string,
+    customAnamnesis?: string
   ) => {
     try {
       const activeFile = customFile !== undefined ? customFile : file;
       const activeTranscription = customTranscription !== undefined ? customTranscription : transcription;
       const activeRecord = customRecord !== undefined ? customRecord : medicalRecord;
       const activePatient = customPatientName !== undefined ? customPatientName : patientName;
+      const activeNotes = customNotes !== undefined ? customNotes : patientNotes;
+      const activeAnamnesis = customAnamnesis !== undefined ? customAnamnesis : previousAnamnesis;
 
-      if (!activeFile && !activeTranscription && !activeRecord) return;
+      if (!activeFile && !activeTranscription && !activeRecord && !activeNotes && !activeAnamnesis) return;
 
       await saveConsultation({
         id: consultationId,
@@ -84,6 +91,8 @@ export default function App() {
         audioMimeType: activeFile?.type,
         transcription: activeTranscription || undefined,
         medicalRecord: activeRecord || undefined,
+        patientNotes: activeNotes || undefined,
+        previousAnamnesis: activeAnamnesis || undefined,
       });
 
       setIsSavedToast(true);
@@ -91,7 +100,7 @@ export default function App() {
     } catch (err) {
       console.warn('Erro ao salvar no IndexedDB:', err);
     }
-  }, [consultationId, file, transcription, medicalRecord, patientName]);
+  }, [consultationId, file, transcription, medicalRecord, patientName, patientNotes, previousAnamnesis]);
 
   const handleSelectConsultation = async (id: string) => {
     try {
@@ -100,6 +109,8 @@ export default function App() {
 
       setConsultationId(saved.id);
       setPatientName(saved.patientName === 'Consulta sem identificação' ? '' : saved.patientName);
+      setPatientNotes(saved.patientNotes || '');
+      setPreviousAnamnesis(saved.previousAnamnesis || '');
 
       if (saved.audioBlob) {
         const restored = new File(
@@ -139,20 +150,20 @@ export default function App() {
     try {
       const result = await transcribeAudio(partialFile, '', settings.language, setTranscriptionStatus, settings.transcriptionEngine);
       setTranscription(result);
-      persistConsultation(partialFile, result, medicalRecord, patientName);
+      persistConsultation(partialFile, result, medicalRecord, patientName, patientNotes, previousAnamnesis);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Ocorreu um erro inesperado durante a transcrição parcial.');
     } finally {
       setIsTranscribing(false);
       setTranscriptionStatus('');
     }
-  }, [settings, medicalRecord, patientName, persistConsultation]);
+  }, [settings, medicalRecord, patientName, patientNotes, previousAnamnesis, persistConsultation]);
 
   const handleRecordingComplete = useCallback((recordedFile: File) => {
     setFile(recordedFile);
     setError(null);
-    persistConsultation(recordedFile, transcription, medicalRecord, patientName);
-  }, [transcription, medicalRecord, patientName, persistConsultation]);
+    persistConsultation(recordedFile, transcription, medicalRecord, patientName, patientNotes, previousAnamnesis);
+  }, [transcription, medicalRecord, patientName, patientNotes, previousAnamnesis, persistConsultation]);
 
   const handleReset = useCallback(() => {
     setFile(null);
@@ -161,6 +172,8 @@ export default function App() {
     setError(null);
     setIsRecordingActive(false);
     setPatientName('');
+    setPatientNotes('');
+    setPreviousAnamnesis('');
     setConsultationId(Date.now().toString());
   }, []);
 
@@ -176,7 +189,7 @@ export default function App() {
     try {
       const result = await transcribeAudio(file, '', settings.language, setTranscriptionStatus, settings.transcriptionEngine);
       setTranscription(result);
-      persistConsultation(file, result, null, patientName);
+      persistConsultation(file, result, null, patientName, patientNotes, previousAnamnesis);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Ocorreu um erro inesperado durante a transcrição.');
     } finally {
@@ -196,10 +209,12 @@ export default function App() {
         transcription,
         settings.customPrompt,
         settings.aiProvider,
-        settings.openRouterModel
+        settings.openRouterModel,
+        patientNotes,
+        previousAnamnesis
       );
       setMedicalRecord(record);
-      persistConsultation(file, transcription, record, patientName);
+      persistConsultation(file, transcription, record, patientName, patientNotes, previousAnamnesis);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Ocorreu um erro ao gerar o prontuário.');
     } finally {
@@ -222,7 +237,7 @@ export default function App() {
         settings.openRouterModel
       );
       setMedicalRecord(updatedRecord);
-      persistConsultation(file, transcription, updatedRecord, patientName);
+      persistConsultation(file, transcription, updatedRecord, patientName, patientNotes, previousAnamnesis);
       setIsEditModalOpen(false);
       setEditSuggestion('');
     } catch (err) {
@@ -338,24 +353,25 @@ export default function App() {
           {/* LEFT COLUMN: Recording & Controls */}
           <div className="lg:col-span-4 flex flex-col gap-6">
             
-            {/* Patient Info Section */}
-            <section className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-              <div className="flex items-center space-x-2 mb-4">
-                <div className="p-1.5 bg-blue-50 text-blue-600 rounded-lg">
-                  <User size={18} />
-                </div>
-                <h2 className="text-base font-bold text-slate-800">Paciente</h2>
-              </div>
-              <div>
-                <input
-                  type="text"
-                  value={patientName}
-                  onChange={(e) => setPatientName(e.target.value)}
-                  placeholder="Nome completo do paciente (Opcional)"
-                  className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 transition-all"
-                />
-              </div>
-            </section>
+            {/* Informações do Paciente, Perfil/Humor e Anamnese Prévia Opcional */}
+            <PatientContextCard
+              patientName={patientName}
+              onPatientNameChange={(name) => {
+                setPatientName(name);
+                persistConsultation(file, transcription, medicalRecord, name, patientNotes, previousAnamnesis);
+              }}
+              patientNotes={patientNotes}
+              onPatientNotesChange={(notes) => {
+                setPatientNotes(notes);
+                persistConsultation(file, transcription, medicalRecord, patientName, notes, previousAnamnesis);
+              }}
+              previousAnamnesis={previousAnamnesis}
+              onPreviousAnamnesisChange={(anamnesis) => {
+                setPreviousAnamnesis(anamnesis);
+                persistConsultation(file, transcription, medicalRecord, patientName, patientNotes, anamnesis);
+              }}
+              disabled={isGeneratingRecord || isEditingRecord}
+            />
 
             {/* Audio Recorder Component */}
             <AudioRecorder

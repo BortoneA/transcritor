@@ -187,6 +187,16 @@ DIRETRIZES CLÍNICAS AVANÇADAS
 - Quando o médico verbalizar que uma medicação anterior deve ser mantida sem alterações (ex: "o remédio da pressão continua igual"), registre na conduta:
   "• Mantenho [Medicamento] na posologia de uso habitual referida pelo paciente."
 
+6. Anamnese Prévia / Histórico Anterior (SOMENTE SE FORNECIDO PELO USUÁRIO):
+- Se e SOMENTE SE o médico tiver fornecido um bloco "[ANAMNESE PRÉVIA / HISTÓRICO ANTERIOR FORNECIDO]", utilize essas informações como linha de base para contextualizar antecedentes, cirurgias, comorbidades já conhecidas e medicações crônicas na HPMA.
+- Integre os fatos pregressos de forma cronológica e natural (ex.: "Paciente com diagnóstico prévio de...").
+- Se NENHUM histórico prévio tiver sido fornecido pelo usuário, baseie-se ESTRITAMENTE na transcrição da consulta atual, sem inventar antecedentes.
+
+7. Perfil, Humor e Características a Serem Lembradas do Paciente:
+- Se houver anotações em "[PERFIL, HUMOR E CARACTERÍSTICAS A SEREM LEMBRADAS DO PACIENTE]" (ex: humor deprimido, ansiedade, fobia de agulhas, hábitos, suporte familiar, preferências de tratamento):
+  a) Utilize essa observação para qualificar o estado geral/afeto do paciente na HPMA se clinicamente relevante ("Ao exame/avaliação, apresenta-se ansioso/colaborativo...").
+  b) Considere essas características ao formular as recomendações e sugestões na CONDUTA para personalizar o cuidado com empatia.
+
 ========================================
 EXEMPLO PADRÃO-OURO (FEW-SHOT IN-CONTEXT)
 ========================================
@@ -481,7 +491,9 @@ export const generateMedicalRecord = async (
   transcription: string,
   customPrompt?: string,
   provider: string = 'gemini',
-  model?: string
+  model?: string,
+  patientNotes?: string,
+  previousAnamnesis?: string
 ): Promise<MedicalRecord> => {
   const systemInstruction = customPrompt && customPrompt.trim() !== '' ? customPrompt : DEFAULT_SYSTEM_INSTRUCTION;
 
@@ -496,6 +508,8 @@ export const generateMedicalRecord = async (
         customPrompt: systemInstruction,
         provider,
         model,
+        patientNotes,
+        previousAnamnesis,
       }),
     });
 
