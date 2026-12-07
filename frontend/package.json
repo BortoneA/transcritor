@@ -9,11 +9,10 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@google/genai": "latest",
-    "firebase": "^13.4.0",
-    "lucide-react": "latest",
     "react": "latest",
-    "react-dom": "latest"
+    "react-dom": "latest",
+    "@google/genai": "latest",
+    "lucide-react": "latest"
   },
   "devDependencies": {
     "@types/node": "latest",
